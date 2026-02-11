@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+
+<html lang="de">
+
+<head>
+
+<meta charset="UTF-8">
+
+<title>LSPD Gesetzbuch Rechner PRO</title>
+
+<style>
+
+body { font-family: Arial, sans-serif; background: #0f172a; color: white; margin:0; }
+
+.container { max-width: 1000px; margin:20px auto; background: #1e293b; padding:20px; border-radius:12px; }
+
+h1 { text-align:center; }
+
+.tabs { display:flex; gap:10px; margin-bottom:20px; cursor:pointer; flex-wrap:wrap; }
+
+.tab { padding:10px; border-radius:6px; background:#2563eb; }
+
+.tab.active { background:#1d4ed8; }
+
+.crime { display:flex; gap:10px; margin:5px 0; align-items:center; flex-wrap:wrap; }
+
+input, textarea { padding:5px; border-radius:5px; border:none; }
+
+input { width:80px; }
+
+textarea { width:200px; height:40px; }
+
+button { padding:6px 10px; background:#2563eb; color:white; border:none; border-radius:6px; cursor:pointer; }
+
+button:hover { background:#1d4ed8; }
+
+.total { margin-top:20px; background:#0f172a; padding:15px; border-radius:10px; text-align:center; font-size:18px; }
+
+.reset { background:#dc2626; }
+
+.reset:hover { background:#b91c1c; }
+
+.admin { background:#047857; margin:5px 0;}
+
+.admin:hover { background:#065f46; }
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>LSPD Gesetzbuch Rechner PRO</h1>
+
+<div class="tabs">
+
+  <div class="tab active" onclick="showTab('StGB')">StGB</div>
+
+  <div class="tab" onclick="showTab('WaffG')">WaffG</div>
+
+  <div class="tab" onclick="showTab('BtMG')">BtMG</div>
+
+  <div class="tab" onclick="showTab('StVO')">StVO</div>
+
+</div>
+
+<div id="crimeList"></div>
+
+<div class="total">
+
+💰 Gesamtstrafe: <span id="money">0</span>$<br>
+
+⭐ Gesamtsterne: <span id="stars">0</span><br>
+
+⏱ Haftzeit: <span id="time">0</span> Minuten
+
+</div>
+
+<button class="reset" onclick="resetCalc()">Zurücksetzen</button>
+
+</div>
+
+<script>
+
+// Admin Passwort
+
+const adminPassword = "geheim123";
+
+let isAdmin = false;
+
+// Straftaten-Datenbank
+
+let crimes = {
+
+  "StGB":[
+
+    {id:523,name:"Unterlassene Hilfeleistung",money:0,stars:0,info:"9"},
+
+    {id:525,name:"Totschlag",money:50000,stars:2,info:"212"},
+
+    {id:526,name:"Mord",money:75000,stars:3,info:"25"},
+
+    {id:527,name:"Falsche Verdächtigung",money:10000,stars:1,info:"153"},
+
+    {id:528,name:"Meineid",money:10000,stars:1,info:"154"},
+
+    {id:529,name:"Widerstand gegen Vollstreckungsbeamte",money:10000,stars:1,info:"113"},
+
+    {id:530,name:"Tätlicher Angriff auf Vollstreckungsbeamte",money:25000,stars:1,info:"114"},
+
+    {id:531,name:"Gefangenenbefreiung",money:30000,stars:2,info:"127"},
+
+    {id:532,name:"Gefangenenmeuterei",money:15000,stars:2,info:"128"},
+
+    {id:533,name:"Besitz illegaler Gegenstände",money:35000,stars:2,info:"184"}
+
+  ],
+
+  "WaffG":[
+
+    {id:601,name:"Illegale Waffe",money:15000,stars:2,info:"10"},
+
+    {id:602,name:"Automatikwaffe",money:25000,stars:3,info:"12"},
+
+    {id:603,name:"Schusswaffenbesitz ohne Genehmigung",money:20000,stars:2,info:"21"},
+
+    {id:604,name:"Munitionsbesitz ohne Erlaubnis",money:10000,stars:1,info:"23"},
+
+    {id:605,name:"Tragen verbotener Waffen",money:30000,stars:3,info:"51"},
+
+    {id:606,name:"Handel mit Schusswaffen",money:40000,stars:4,info:"52"}
+
+  ],
+
+  "BtMG":[
+
+    {id:701,name:"Drogenbesitz",money:10000,stars:2,info:"29"},
+
+    {id:702,name:"Drogenhandel",money:30000,stars:4,info:"30"},
+
+    {id:703,name:"Handeltreiben mit Betäubungsmitteln",money:40000,stars:5,info:"29a"},
+
+    {id:704,name:"Herstellung von Betäubungsmitteln",money:50000,stars:5,info:"30a"},
+
+    {id:705,name:"Schmuggel von Betäubungsmitteln",money:60000,stars:6,info:"31"},
+
+    {id:706,name:"Illegale Lagerung von Drogen",money:20000,stars:3,info:"32"}
+
+  ],
+
+  "StVO":[
+
+    {id:801,name:"Rotlichtverstoß",money:5000,stars:0,info:"1"},
+
+    {id:802,name:"Fahren ohne Führerschein",money:5000,stars:1,info:"2"},
+
+    {id:803,name:"Illegales Rennen",money:7000,stars:1,info:"3"},
+
+    {id:804,name:"Geschwindigkeitsüberschreitung",money:3000,stars:0,info:"4"},
+
+    {id:805,name:"Falschparken",money:1000,stars:0,info:"12"},
+
+    {id:806,name:"Telefonieren am Steuer",money:2000,stars:0,info:"23"},
+
+    {id:807,name:"Alkoholfahrt",money:10000,stars:2,info:"24"},
+
+    {id:808,name:"Gefährdung des Straßenverkehrs",money:15000,stars:3,info:"25"}
+
+  ]
+
+};
+
+let currentTab = "StGB";
+
+let totalMoney = 0;
+
+let totalStars = 0;
+
+function showTab(tab){
+
+  currentTab = tab;
+
+  document.querySelectorAll(".tab").forEach(t=>t.classList.remove("active"));
+
+  document.querySelector(`.tab[onclick*="${tab}"]`).classList.add("active");
+
+  renderCrimes();
+
+}
+
+function renderCrimes(){
+
+  let html = "";
+
+  crimes[currentTab].forEach((c,i)=>{
+
+    html += `<div class="crime">
+
+      <span>§${c.info} ${c.name}</span>
+
+      ${isAdmin ? `<input type="number" value="${c.money}" onchange="updateCrime(${i}, 'money', this.value)">
+
+      <input type="number" value="${c.stars}" min="0" max="6" onchange="updateCrime(${i}, 'stars', this.value)">
+
+      <button class="admin" onclick="deleteCrime(${i})">Löschen</button>` : ""}
+
+      <button onclick="addCrime(${i})">Hinzufügen</button>
+
+      <span>${c.stars ? "★".repeat(c.stars) : ""} ${c.money}$</span>
+
+    </div>`;
+
+  });
+
+  if(isAdmin){
+
+    html += `<div style="margin-top:10px;">
+
+      <input id="newName" placeholder="Deliktname">
+
+      <input id="newMoney" type="number" placeholder="Geldstrafe">
+
+      <input id="newStars" type="number" placeholder="Sterne" min="0" max="6">
+
+      <input id="newInfo" placeholder="Paragraph (nur Zahl)">
+
+      <button class="admin" onclick="addNewCrime()">Hinzufügen</button>
+
+    </div>`;
+
+  }
+
+  document.getElementById("crimeList").innerHTML = html;
+
+}
+
+function updateCrime(index,type,value){
+
+  crimes[currentTab][index][type] = parseInt(value);
+
+}
+
+function addCrime(index){
+
+  totalMoney += crimes[currentTab][index].money;
+
+  totalStars += crimes[currentTab][index].stars;
+
+  if(totalStars>6) totalStars=6;
+
+  updateTotals();
+
+}
+
+function deleteCrime(index){
+
+  crimes[currentTab].splice(index,1);
+
+  renderCrimes();
+
+}
+
+function addNewCrime(){
+
+  const name = document.getElementById("newName").value;
+
+  const money = parseInt(document.getElementById("newMoney").value);
+
+  const stars = parseInt(document.getElementById("newStars").value);
+
+  const info = document.getElementById("newInfo").value;
+
+  if(name && !isNaN(money) && !isNaN(stars) && info){
+
+    crimes[currentTab].push({name:name,money:money,stars:stars,info:info});
+
+    renderCrimes();
+
+    document.getElementById("newName").value="";
+
+    document.getElementById("newMoney").value="";
+
+    document.getElementById("newStars").value="";
+
+    document.getElementById("newInfo").value="";
+
+  } else alert("Bitte alle Felder korrekt ausfüllen");
+
+}
+
+function updateTotals(){
+
+  document.getElementById("money").innerText = totalMoney;
+
+  document.getElementById("stars").innerText = totalStars;
+
+  document.getElementById("time").innerText = totalStars*10;
+
+}
+
+function resetCalc(){
+
+  totalMoney=0;
+
+  totalStars=0;
+
+  updateTotals();
+
+}
+
+// Admin Login
+
+function adminLogin(){
+
+  let pw = prompt("Admin-Passwort eingeben:");
+
+  if(pw===adminPassword){
+
+    isAdmin=true;
+
+    alert("Admin-Modus aktiviert. Du kannst jetzt Straftaten bearbeiten und hinzufügen.");
+
+    renderCrimes();
+
+  } else alert("Falsches Passwort!");
+
+}
+
+// Admin Button hinzufügen
+
+let adminBtn = document.createElement("button");
+
+adminBtn.innerText = "Admin Login";
+
+adminBtn.classList.add("admin");
+
+adminBtn.style.marginTop="10px";
+
+adminBtn.onclick = adminLogin;
+
+document.querySelector(".container").insertBefore(adminBtn, document.getElementById("crimeList"));
+
+renderCrimes();
+
+</script>
+
+</body>
+
+</html>
